@@ -686,7 +686,11 @@ sap.ui.define([
                             aErrors.push(sBatch + ": " + sBackendMessage);
                             continue;
                         }
-                        if (oData.Batch !== sBatch || oData.Material !== sMaterial ||
+                        // Successful validation may omit the material echoed in the request.
+                        var sReturnedMaterial = String(oData.Material || "").trim();
+                        var bValidationSucceeded = sStatus === "SUCCESS" || sMessageType === "S";
+                        var sBatchMaterial = sReturnedMaterial || (bValidationSucceeded ? sMaterial : "");
+                        if (oData.Batch !== sBatch || sBatchMaterial !== sMaterial ||
                             oData.Plant !== sPlant || oData.StorageLocation !== sFromSloc) {
                             aErrors.push(sBatch + ": Backend returned mismatched batch details.");
                             continue;
@@ -698,7 +702,7 @@ sap.ui.define([
 
                         aScanned.push({
                             batch: oData.Batch,
-                            material: oData.Material,
+                            material: sBatchMaterial,
                             description: oData.ProductDescription,
                             fromSloc: sFromSloc,
                             toSloc: sToSloc,
