@@ -7,9 +7,9 @@ sap.ui.define([
     "zpp413e/model/models",     // Updated namespace
     "sap/m/MessageBox",
     "sap/ui/core/format/DateFormat",
-     "sap/ui/export/Spreadsheet",       // <--- ADD THIS
+    "sap/ui/export/Spreadsheet",       // <--- ADD THIS
     "sap/ui/export/library"
-], function (Controller, Filter, FilterOperator, MessageToast, Fragment, models, MessageBox, DateFormat, Spreadsheet, exportLibrary) { 
+], function (Controller, Filter, FilterOperator, MessageToast, Fragment, models, MessageBox, DateFormat, Spreadsheet, exportLibrary) {
     "use strict";
 
     return Controller.extend("zpp413e.controller.View1", {
@@ -88,14 +88,14 @@ sap.ui.define([
         // ==========================================
         // 2. VALUE HELP DIALOG LOGIC (F4 Pop-ups)
         // ==========================================
-        
+
         // --- PLANT ---
         onPlantValueHelp: function (oEvent) {
             var oView = this.getView();
             if (!this._oPlantDialog) {
                 Fragment.load({
                     id: oView.getId(),
-                    name: "zpp413e.view.PlantVH", 
+                    name: "zpp413e.view.PlantVH",
                     controller: this
                 }).then(function (oDialog) {
                     this._oPlantDialog = oDialog;
@@ -113,7 +113,7 @@ sap.ui.define([
                 this.getView().byId("inputPlant").setValue(oSelectedItem.getTitle());
                 this.getView().byId("inputSalesOrder").setValue("");
                 this.getView().byId("inputSalesOrderItem").setValue("");
-                
+
                 // Also clear the 'To' fields if Plant changes
                 this.getView().byId("inputToSalesOrder").setValue("");
                 this.getView().byId("inputToSalesOrderItem").setValue("");
@@ -183,7 +183,7 @@ sap.ui.define([
                 var sSalesOrder = oSelectedItem.getCells()[0].getText();
                 this.getView().byId("inputSalesOrder").setValue(sSalesOrder);
                 this.getView().byId("inputSalesOrderItem").setValue("");
-                
+
                 this.onSelectionChange();
             }
         },
@@ -217,11 +217,11 @@ sap.ui.define([
             }
         },
 
-           onSalesOrderItemChange: function () {
+        onSalesOrderItemChange: function () {
             var oView = this.getView();
             var oLocalModel = oView.getModel("local");
-            var oODataModel = oView.getModel(); 
-            
+            var oODataModel = oView.getModel();
+
             // Read directly from the model instead of oEvent.getSource()
             var sItemValue = oLocalModel.getProperty("/selection/salesOrderItem");
             var sSalesOrder = oLocalModel.getProperty("/selection/salesOrder");
@@ -234,14 +234,14 @@ sap.ui.define([
 
             var sPaddedItem = sItemValue.trim().padStart(6, '0');
             var sPaddedOrder = (sSalesOrder || "").trim().padStart(10, '0');
-            
+
             if (!sPaddedOrder || sPaddedOrder === "0000000000") {
                 sap.m.MessageBox.error("Please enter a valid Sales Order before specifying an item.");
                 return;
             }
 
             var sContextPath = "/ZI_SALESITEM_VH(SalesOrder='" + sPaddedOrder + "',SalesOrderItem='" + sPaddedItem + "')";
-            
+
             oView.setBusy(true);
 
             var oContextBinding = oODataModel.bindContext(sContextPath);
@@ -256,10 +256,10 @@ sap.ui.define([
                 }
             }).catch(function (oError) {
                 oView.setBusy(false);
-                
+
                 oLocalModel.setProperty("/selection/material", "");
                 oLocalModel.setProperty("/selection/materialDescription", "");
-                
+
                 sap.m.MessageToast.show("Invalid item specified for this Sales Order.");
             });
         },
@@ -280,7 +280,7 @@ sap.ui.define([
             if (oSelectedItem) {
                 var sSalesOrderItem = oSelectedItem.getCells()[0].getText();
                 this.getView().byId("inputSalesOrderItem").setValue(sSalesOrderItem);
-                
+
                 this.onSelectionChange();
             }
         },
@@ -489,9 +489,9 @@ sap.ui.define([
             if (oSelectedItem) {
                 var sSloc = oSelectedItem.getCells()[1].getText();
                 this.getView().byId("inputFromSloc").setValue(sSloc);
-                
+
                 // Trigger the background fetch since From Sloc changed
-                this.onSelectionChange(); 
+                this.onSelectionChange();
             }
         },
 
@@ -690,8 +690,24 @@ sap.ui.define([
                         var sReturnedMaterial = String(oData.Material || "").trim();
                         var bValidationSucceeded = sStatus === "SUCCESS" || sMessageType === "S";
                         var sBatchMaterial = sReturnedMaterial || (bValidationSucceeded ? sMaterial : "");
-                        if (oData.Batch !== sBatch || sBatchMaterial !== sMaterial ||
-                            oData.Plant !== sPlant || oData.StorageLocation !== sFromSloc) {
+                        // if (oData.Batch !== sBatch || sBatchMaterial !== sMaterial ||
+                        //     oData.Plant !== sPlant || oData.StorageLocation !== sFromSloc) {
+                        //     aErrors.push(sBatch + ": Backend returned mismatched batch details.");
+                        //     continue;
+                        // }
+                        var sProductType = String(oData.ProductType || "").trim().toUpperCase();
+
+                        var bMaterialCheckRequired =
+                            sProductType === "ZFGF" ||
+                            sProductType === "ZFGP" ||
+                            sProductType === "FERT";
+
+                        if (
+                            oData.Batch !== sBatch ||
+                            (bMaterialCheckRequired && oData.Material !== sMaterial) ||
+                            oData.Plant !== sPlant ||
+                            oData.StorageLocation !== sFromSloc
+                        ) {
                             aErrors.push(sBatch + ": Backend returned mismatched batch details.");
                             continue;
                         }
@@ -791,7 +807,7 @@ sap.ui.define([
             // Loop through all scanned batches and sum the quantity
             aScannedBatches.forEach(function (oBatch) {
                 // Parse float to ensure mathematical addition, not string concatenation
-                fTotalQty += parseFloat(oBatch.qty) || 0; 
+                fTotalQty += parseFloat(oBatch.qty) || 0;
             });
 
             // Set the total back to the model, rounded to 2 decimal places (optional)
@@ -803,7 +819,7 @@ sap.ui.define([
         // ==========================================
         onNew: function () {
             var oLocalModel = this.getView().getModel("local");
-            
+
             oLocalModel.setProperty("/scannedBatches", []);
             oLocalModel.setProperty("/selection/plant", "");
             // oLocalModel.setProperty("/selection/salesOrder", "");
@@ -814,7 +830,7 @@ sap.ui.define([
             oLocalModel.setProperty("/selection/toSloc", "");
             oLocalModel.setProperty("/selection/toSalesOrder", "");
             oLocalModel.setProperty("/selection/toSalesOrderItem", "");
-            
+
             sap.m.MessageToast.show("Screen cleared for new entry.");
         },
 
@@ -830,7 +846,7 @@ sap.ui.define([
             var aScannedBatches = oLocalModel.getProperty("/scannedBatches") || [];
 
             // if (!oSelection.plant || !oSelection.fromSloc || !oSelection.toSloc || !oSelection.postingDate) {
-                
+
             //     MessageBox.error("Please fill in all mandatory details before submitting.");
             //     return;
             // }
@@ -841,39 +857,39 @@ sap.ui.define([
             // }
 
             if (!oSelection.plant || !oSelection.fromSloc || !oSelection.toSloc || !oSelection.postingDate ||
-    !oSelection.toSalesOrder || !oSelection.toSalesOrderItem) {
-    MessageBox.error("Please fill in all mandatory details before submitting.");
-    return;
-}
+                !oSelection.toSalesOrder || !oSelection.toSalesOrderItem) {
+                MessageBox.error("Please fill in all mandatory details before submitting.");
+                return;
+            }
 
-if (aScannedBatches.length === 0) {
-    MessageBox.error("Please scan at least one batch into the table.");
-    return;
-}
+            if (aScannedBatches.length === 0) {
+                MessageBox.error("Please scan at least one batch into the table.");
+                return;
+            }
 
-var bInvalidItem = aScannedBatches.some(function (oBatch) {
-    return !oBatch.salesOrder || !oBatch.salesOrderItem;
-});
+            var bInvalidItem = aScannedBatches.some(function (oBatch) {
+                return !oBatch.salesOrder || !oBatch.salesOrderItem;
+            });
 
-if (bInvalidItem) {
-    MessageBox.error("Each line item must have Sales Order and Sales Order Item.");
-    return;
-}
+            if (bInvalidItem) {
+                MessageBox.error("Each line item must have Sales Order and Sales Order Item.");
+                return;
+            }
 
             var oDateFormat = DateFormat.getDateInstance({ pattern: "yyyy-MM-dd" });
             var sFormattedDate = oDateFormat.format(oSelection.postingDate);
             // var sSalesOrder = oSelection.salesOrder.padStart(10, '0');
             // var sSalesOrderItem = oSelection.salesOrderItem.padStart(6, '0');
-            
+
             // Format To fields
             var sToSalesOrder = oSelection.toSalesOrder ? oSelection.toSalesOrder.padStart(10, '0') : "";
             var sToSalesOrderItem = oSelection.toSalesOrderItem ? oSelection.toSalesOrderItem.padStart(6, '0') : "";
 
             // Mapping exact requested payload shape
-            var aItemsPayload = aScannedBatches.map(function(oBatch) {
+            var aItemsPayload = aScannedBatches.map(function (oBatch) {
                 return {
                     "Material": oBatch.material,
-                    "Qty": String(oBatch.qty), 
+                    "Qty": String(oBatch.qty),
                     "Unit": oBatch.uom,
                     "Batch": oBatch.batch,
                     "SalesOrder": (oBatch.salesOrder || "").trim().padStart(10, "0"),
@@ -902,29 +918,29 @@ if (bInvalidItem) {
 
             oContext.created().then(function () {
                 oView.setBusy(false);
-                
+
                 var sMatDoc = oContext.getProperty("MatDoc");
-                var sMess = oContext.getProperty("Mess"); 
-                
+                var sMess = oContext.getProperty("Mess");
+
                 if (sMatDoc && sMatDoc.trim() !== "") {
                     var sMessage = "Material Document " + sMatDoc + " created successfully!";
                     MessageBox.success(sMessage, {
-                        onClose: function() {
+                        onClose: function () {
                             oLocalModel.setProperty("/scannedBatches", []);
                             oLocalModel.setProperty("/selection/plant", "");
                             oLocalModel.setProperty("/selection/salesOrder", "");
                             oLocalModel.setProperty("/selection/salesOrderItem", "");
                             oLocalModel.setProperty("/selection/material", "");
-                             oLocalModel.setProperty("/selection/materialDescription", "");
-                             oLocalModel.setProperty("/selection/fromSloc", "");
-            oLocalModel.setProperty("/selection/toSloc", "");
+                            oLocalModel.setProperty("/selection/materialDescription", "");
+                            oLocalModel.setProperty("/selection/fromSloc", "");
+                            oLocalModel.setProperty("/selection/toSloc", "");
                             oLocalModel.setProperty("/selection/toSalesOrder", "");
                             oLocalModel.setProperty("/selection/toSalesOrderItem", "");
                             oLocalModel.setProperty("/selection/remark", "");
-                            
+
                             var oPlantInput = oView.byId("inputPlant");
                             if (oPlantInput) {
-                                oPlantInput.focus(); 
+                                oPlantInput.focus();
                             }
                         }
                     });
@@ -973,7 +989,7 @@ if (bInvalidItem) {
 
             // 4. Build and download the spreadsheet
             var oSheet = new Spreadsheet(oSettings);
-            oSheet.build().finally(function() {
+            oSheet.build().finally(function () {
                 oSheet.destroy();
             });
         },
